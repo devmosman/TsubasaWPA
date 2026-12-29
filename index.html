@@ -220,13 +220,36 @@ a.btn{display:flex;align-items:center;justify-content:center;text-align:center;t
 var SHOWS=(Array.isArray(window.SHOWS)?window.SHOWS:[]).filter(function(sh){
   return sh&&typeof sh.id==="string"&&typeof sh.name==="string"&&Array.isArray(sh.seasons)&&sh.seasons.length;
 });
+// Wording per show kind; a show without "kind" is a series of episodes.
+var WORDS={
+  episode:{
+    one:"الحلقة",next:"الحلقة الجاية",seen:"شاهدتها قبل كده",unseen:"لسه ما شفتهاش",picked:"حلقة اخترتها من القائمة",
+    play:"شغّل الحلقة على فيسبوك",resume:"كمّل الحلقة على فيسبوك",replay:"شغّلها تاني على فيسبوك",
+    openApp:"افتحها في تطبيق فيسبوك",done:"خلصت الحلقة",fromHere:"كمّل المسلسل من هنا",watched:"شاهدتها",
+    allDone:function(name,n){return "خلصت حلقات "+name+" كلها ("+n+" حلقة).";},
+    again:"اختار أي حلقة من تحت لو عايز تعيدها، أو ابدأ المسلسل من الأول.",
+    askFrom:function(ep,name){return "هشيل علامة المشاهدة من "+ep+" وكل الحلقات اللي بعدها في "+name+"، وتبقى دي مكانك. تمام؟";},
+    askReset:function(name,n){return "همسح كل علامات المشاهدة والدقايق المحفوظة في "+name+" بس، وترجع للحلقة "+n+". باقي المسلسلات زي ما هي. تمام؟";}
+  },
+  movie:{
+    one:"الجزء",next:"الفيلم الجاي",seen:"شاهدته قبل كده",unseen:"لسه ما شفتوش",picked:"فيلم اخترته من القائمة",
+    play:"شغّل الفيلم على فيسبوك",resume:"كمّل الفيلم على فيسبوك",replay:"شغّله تاني على فيسبوك",
+    openApp:"افتحه في تطبيق فيسبوك",done:"خلصت الفيلم",fromHere:"كمّل الأفلام من هنا",watched:"شاهدته",
+    allDone:function(name,n){return "خلصت "+name+" كلها ("+n+(n>10?" فيلم":" أفلام")+").";},
+    again:"اختار أي فيلم من تحت لو عايز تعيده، أو ابدأ الأفلام من الأول.",
+    askFrom:function(ep,name){return "هشيل علامة المشاهدة من "+ep+" وكل الأجزاء اللي بعده في "+name+"، ويبقى ده مكانك. تمام؟";},
+    askReset:function(name,n){return "همسح كل علامات المشاهدة والدقايق المحفوظة في "+name+" بس، وترجع للجزء "+n+". باقي المسلسلات زي ما هي. تمام؟";}
+  }
+};
 var SHOW={};
 SHOWS.forEach(function(sh){
   sh.eps=[];sh.by={};
   sh.seasons.forEach(function(s,si){(s.ids||[]).forEach(function(id,i){
+    if(!id)return;   // null: number reserved for a part not posted yet
     var e={k:(si+1)+"-"+(i+1),s:si,n:i+1,i:sh.eps.length,url:"https://www.facebook.com/reel/"+id+"/"};
     sh.eps.push(e);sh.by[e.k]=e;
   });});
+  sh.words=WORDS[sh.kind]||WORDS.episode;
   SHOW[sh.id]=sh;
 });
 function el(tag,cls,text){var x=document.createElement(tag);if(cls)x.className=cls;if(text!=null)x.textContent=text;return x;}
@@ -280,8 +303,8 @@ function resumeOf(show,p){
   return null;
 }
 function resumeKey(){return resumeOf(sh(),P());}
-function epName(show,e){return (show.seasons.length>1?show.seasons[e.s].name+" · ":"")+"الحلقة "+e.n;}
-function epSay(show,e){return (show.seasons.length>1?show.seasons[e.s].name+" ":"")+"الحلقة "+e.n;}
+function epName(show,e){return (show.seasons.length>1?show.seasons[e.s].name+" · ":"")+show.words.one+" "+e.n;}
+function epSay(show,e){return (show.seasons.length>1?show.seasons[e.s].name+" ":"")+show.words.one+" "+e.n;}
 
 function renderShows(){
   var box=document.getElementById("shows");box.textContent="";
@@ -306,18 +329,18 @@ function renderBoard(){
   var b=document.getElementById("board");b.textContent="";
   var rk=resumeKey(), k=sel||rk;
   if(!k){
-    b.appendChild(el("div","done-all","خلصت حلقات "+show.name+" كلها ("+show.eps.length+" حلقة)."));
-    b.appendChild(el("div","label","اختار أي حلقة من تحت لو عايز تعيدها، أو ابدأ المسلسل من الأول."));
+    b.appendChild(el("div","done-all",show.words.allDone(show.name,show.eps.length)));
+    b.appendChild(el("div","label",show.words.again));
     return;
   }
   var e=show.by[k], watched=!!p.w[k], isResume=(k===rk), inProgress=(p.cur===k&&!watched);
   var label=el("div","label");
   if(isResume){
     label.appendChild(el("span","chip gold","مكانك"));
-    label.appendChild(el("span",null,inProgress?"كنت بتتفرج على":"الحلقة الجاية"));
+    label.appendChild(el("span",null,inProgress?"كنت بتتفرج على":show.words.next));
   }else{
-    label.appendChild(el("span","chip",watched?"شاهدتها قبل كده":"لسه ما شفتهاش"));
-    label.appendChild(el("span",null,"حلقة اخترتها من القائمة"));
+    label.appendChild(el("span","chip",watched?show.words.seen:show.words.unseen));
+    label.appendChild(el("span",null,show.words.picked));
   }
   b.appendChild(label);
 
@@ -333,12 +356,12 @@ function renderBoard(){
   var a=el("a","play");
   a.href=e.url;a.target="_blank";a.rel="noopener";
   a.innerHTML='<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5v13l11-6.5z" fill="currentColor"/></svg>';
-  a.appendChild(el("span",null,watched?"شغّلها تاني على فيسبوك":(p.n[k]?"كمّل الحلقة على فيسبوك":"شغّل الحلقة على فيسبوك")));
+  a.appendChild(el("span",null,watched?show.words.replay:(p.n[k]?show.words.resume:show.words.play)));
   a.addEventListener("click",opened);
   b.appendChild(a);
 
   var openRow=el("div","row");
-  var app=el("a","btn applink","افتحها في تطبيق فيسبوك");
+  var app=el("a","btn applink",show.words.openApp);
   app.href="fb://facewebmodal/f?href="+encodeURIComponent(e.url);
   app.addEventListener("click",opened);
   openRow.appendChild(app);
@@ -366,7 +389,7 @@ function renderBoard(){
 
   var row=el("div","row");
   if(!watched){
-    var done=el("button","btn solid","خلصت الحلقة");done.type="button";
+    var done=el("button","btn solid",show.words.done);done.type="button";
     done.addEventListener("click",function(){
       clearTimeout(noteTimer);
       p.w[k]=1;delete p.n[k];if(p.cur===k)p.cur=null;
@@ -379,9 +402,9 @@ function renderBoard(){
     var un=el("button","btn","شيل علامة المشاهدة");un.type="button";
     un.addEventListener("click",function(){delete p.w[k];persist();render();});
     row.appendChild(un);
-    var from=el("button","btn solid","كمّل المسلسل من هنا");from.type="button";
+    var from=el("button","btn solid",show.words.fromHere);from.type="button";
     from.addEventListener("click",function(){
-      ask("هشيل علامة المشاهدة من "+epSay(show,e)+" وكل الحلقات اللي بعدها في "+show.name+"، وتبقى دي مكانك. تمام؟",function(){
+      ask(show.words.askFrom(epSay(show,e),show.name),function(){
         for(var i=e.i;i<show.eps.length;i++){delete p.w[show.eps[i].k];delete p.n[show.eps[i].k];}
         p.cur=k;sel=null;persist();render();
       });
@@ -401,13 +424,13 @@ function renderTabs(){
   var t=document.getElementById("tabs");t.textContent="";
   var all=0, multi=show.seasons.length>1;
   show.seasons.forEach(function(s,si){
-    var c=0;for(var i=0;i<s.ids.length;i++)if(p.w[(si+1)+"-"+(i+1)])c++;
+    var c=0,n=0;show.eps.forEach(function(e){if(e.s===si){n++;if(p.w[e.k])c++;}});
     all+=c;
     if(!multi)return;
     var btn=el("button","tab");btn.type="button";btn.setAttribute("role","tab");btn.setAttribute("aria-selected",String(si===tab));
     btn.appendChild(el("span","t",s.name));
-    btn.appendChild(el("span","c",c+" من "+s.ids.length));
-    var bar=el("span","bar"),fill=el("i");fill.style.width=(100*c/s.ids.length)+"%";bar.appendChild(fill);btn.appendChild(bar);
+    btn.appendChild(el("span","c",c+" من "+n));
+    var bar=el("span","bar"),fill=el("i");fill.style.width=(n?100*c/n:0)+"%";bar.appendChild(fill);btn.appendChild(bar);
     btn.addEventListener("click",function(){tab=si;renderTabs();renderGrid();});
     t.appendChild(btn);
   });
@@ -427,7 +450,7 @@ function renderGrid(){
     if(e.s!==tab)return;
     var b=el("button","tile",String(e.n));b.type="button";
     var parts=[epSay(show,e)];
-    if(p.w[e.k]){b.classList.add("watched");parts.push("شاهدتها");}
+    if(p.w[e.k]){b.classList.add("watched");parts.push(show.words.watched);}
     if(e.k===rk){b.classList.add("here");parts.push("مكانك");}
     if(e.k===shown)b.classList.add("sel");
     if(p.n[e.k]&&!p.w[e.k]){b.appendChild(el("span","dot"));parts.push("وقفت عند "+p.n[e.k]);}
@@ -455,7 +478,7 @@ document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&!veil.hid
 
 document.getElementById("resetAll").addEventListener("click",function(){
   var show=sh();
-  ask("همسح كل علامات المشاهدة والدقايق المحفوظة في "+show.name+" بس، وترجع للحلقة 1. باقي المسلسلات زي ما هي. تمام؟",function(){
+  ask(show.words.askReset(show.name,show.eps[0].n),function(){
     state.shows[show.id]={w:{},n:{},cur:null};sel=null;tab=0;persist();render();
   });
 });
